@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baby Journal</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#ec4899" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Baby Journal" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #fdf2f8; color: #333; }
+
+    /* ── Hero ───────────────────────────────────────────────── */
+    .hero {
+      background: linear-gradient(135deg, #f472b6 0%, #ec4899 100%);
+      padding: 1.4rem 1.5rem 1.2rem;
+      color: #fff;
+      position: relative;
+    }
+    .hero-name { font-size: 2rem; font-weight: 700; letter-spacing: -0.5px; }
+    .hero-sub  { font-size: 0.85rem; opacity: 0.85; margin-top: 0.2rem; }
+    .hero-nav  { position: absolute; top: 1.2rem; right: 1.5rem; display: flex; gap: 0.6rem; }
+    .hero-btn  {
+      background: rgba(255,255,255,0.25); border: none; color: #fff;
+      border-radius: 20px; padding: 0.35rem 0.9rem; font-size: 0.82rem;
+      cursor: pointer; font-weight: 600; transition: background 0.15s;
+    }
+    .hero-btn:hover { background: rgba(255,255,255,0.4); }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    main { max-width: 520px; margin: 1.2rem auto; padding: 0 0.8rem; }
+
+    /* ── Accordion ──────────────────────────────────────────── */
+    .card {
+      background: #fff; border-radius: 14px; margin-bottom: 0.7rem;
+      box-shadow: 0 2px 8px rgba(236,72,153,0.08); overflow: hidden;
+    }
+    .card-header {
+      display: flex; align-items: center; gap: 0.8rem;
+      padding: 0.9rem 1.1rem; cursor: pointer; user-select: none;
+      transition: background 0.15s;
+    }
+    .card-header:hover { background: #fdf2f8; }
+    .card-icon  { font-size: 1.4rem; width: 2.2rem; text-align: center; flex-shrink: 0; }
+    .card-title { font-size: 1rem; font-weight: 600; color: #be185d; flex: 1; }
+    .card-chevron { font-size: 0.8rem; color: #f9a8d4; transition: transform 0.2s; }
+    .card.open .card-chevron { transform: rotate(180deg); }
+    .card-body  { display: none; padding: 0 1.1rem 1rem; }
+    .card.open .card-body { display: block; }
+
+    /* ── Fields ─────────────────────────────────────────────── */
+    .field-group { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.8rem; }
+    .field-row   { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .field-wrap  { display: flex; flex-direction: column; flex: 1; min-width: 100px; }
+    .field-label { font-size: 0.75rem; color: #9ca3af; margin-bottom: 0.15rem; }
+    input, select, textarea {
+      border: 1.5px solid #f3e8ff; border-radius: 8px;
+      padding: 0.5rem 0.7rem; font-size: 0.88rem;
+      background: #fdf4ff; color: #333; width: 100%;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #ec4899; background: #fff; }
+    textarea { resize: vertical; min-height: 52px; }
+
+    /* ── Log button ─────────────────────────────────────────── */
+    .btn-log {
+      width: 100%; padding: 0.6rem; border: none; border-radius: 8px;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer;
+      background: #fce7f3; color: #f9a8d4; transition: background 0.2s, color 0.2s;
+    }
+    .btn-log.active { background: #ec4899; color: #fff; }
+    .btn-log.active:hover { background: #db2777; }
+
+    /* ── Fever warning ──────────────────────────────────────── */
+    .fever-warning {
+      background: #fef3c7; border: 1px solid #fbbf24; color: #92400e;
+      border-radius: 8px; padding: 0.5rem 0.8rem; font-size: 0.82rem;
+      margin-bottom: 0.6rem; display: none;
+    }
+
+    /* ── Activity feed ──────────────────────────────────────── */
+    .event-list { list-style: none; }
+    .event-item {
+      display: flex; align-items: flex-start; gap: 0.8rem;
+      padding: 0.75rem 0; border-bottom: 1px solid #fce7f3;
+    }
+    .event-item:last-child { border-bottom: none; }
+    .event-icon  { font-size: 1.3rem; width: 2rem; text-align: center; flex-shrink: 0; margin-top: 0.1rem; }
+    .event-body  { flex: 1; }
+    .event-rel   { font-weight: 700; font-size: 0.9rem; color: #374151; }
+    .event-sub   { font-size: 0.8rem; color: #9ca3af; margin-top: 0.1rem; }
+    .event-time  { font-size: 0.75rem; color: #f472b6; white-space: nowrap; margin-top: 0.15rem; }
+    .empty-note  { color: #d1d5db; font-size: 0.85rem; text-align: center; padding: 1rem 0; }
+
+    /* ── Modal overlay ──────────────────────────────────────── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4); z-index: 100;
+      align-items: flex-start; justify-content: center; padding: 1rem;
+      overflow-y: auto;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 16px; width: 100%; max-width: 560px;
+      margin: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+    .modal-header {
+      background: linear-gradient(135deg, #f472b6, #ec4899);
+      padding: 1rem 1.3rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-header h2 { color: #fff; font-size: 1rem; }
+    .modal-close {
+      background: rgba(255,255,255,0.25); border: none; color: #fff;
+      border-radius: 50%; width: 28px; height: 28px; font-size: 1rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-body { padding: 1rem 1.3rem; max-height: 70vh; overflow-y: auto; }
+
+    /* ── Report ─────────────────────────────────────────────── */
+    .report-actions {
+      display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;
+    }
+    .btn-action {
+      flex: 1; padding: 0.55rem 0.8rem; border-radius: 8px; border: none;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer; min-width: 120px;
+    }
+    .btn-download { background: #ec4899; color: #fff; }
+    .btn-download:hover { background: #db2777; }
+    .btn-copy    { background: #f3f4f6; color: #374151; }
+    .btn-copy:hover { background: #e5e7eb; }
+    .btn-copy.copied { background: #d1fae5; color: #065f46; }
+
+    .report-section { margin-bottom: 1.2rem; }
+    .report-section h3 {
+      font-size: 0.82rem; font-weight: 700; color: #be185d;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      margin-bottom: 0.4rem; padding-bottom: 0.3rem;
+      border-bottom: 1px solid #fce7f3;
+    }
+    .report-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .report-table th {
+      background: #fdf2f8; color: #be185d; font-weight: 600;
+      padding: 0.3rem 0.5rem; text-align: left; border-bottom: 1px solid #fce7f3;
+    }
+    .report-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid #f9fafb; color: #374151; }
+    .report-table tr:last-child td { border-bottom: none; }
+    .fever-flag { color: #ef4444; font-weight: 700; }
+    .no-data { color: #d1d5db; font-size: 0.8rem; font-style: italic; }
+
+    /* ── Setup screen ───────────────────────────────────────── */
+    #setup-screen {
+      display: none; position: fixed; inset: 0;
+      background: linear-gradient(135deg, #fdf2f8, #fce7f3);
+      z-index: 200; align-items: center; justify-content: center;
+    }
+    #setup-screen.open { display: flex; }
+    .setup-card {
+      background: #fff; border-radius: 20px; padding: 2rem;
+      max-width: 360px; width: 90%; box-shadow: 0 8px 32px rgba(236,72,153,0.15);
+      text-align: center;
+    }
+    .setup-card .emoji { font-size: 3rem; margin-bottom: 0.5rem; }
+    .setup-card h1 { color: #be185d; font-size: 1.4rem; margin-bottom: 0.3rem; }
+    .setup-card p  { color: #9ca3af; font-size: 0.85rem; margin-bottom: 1.2rem; }
+    .setup-field   { text-align: left; margin-bottom: 0.8rem; }
+    .setup-field label { font-size: 0.8rem; color: #9ca3af; display: block; margin-bottom: 0.2rem; }
+    .btn-setup {
+      width: 100%; padding: 0.7rem; background: #ec4899; color: #fff;
+      border: none; border-radius: 10px; font-size: 1rem; font-weight: 700;
+      cursor: pointer; margin-top: 0.5rem;
+    }
+    .btn-setup:hover { background: #db2777; }
+  </style>
+</head>
+<body>
+
+<!-- ── Setup screen ──────────────────────────────────────────────────────── -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="emoji">👶</div>
+    <h1>Baby Journal</h1>
+    <p>Let's set up your baby's profile to get started.</p>
+    <div class="setup-field">
+      <label>Baby's name</label>
+      <input type="text" id="setup-name" placeholder="e.g. Sofia" />
+    </div>
+    <div class="setup-field">
+      <label>Birthdate</label>
+      <input type="date" id="setup-birthdate" />
+    </div>
+    <button class="btn-setup" onclick="saveBaby()">Get Started</button>
+  </div>
+</div>
+
+<!-- ── Hero ──────────────────────────────────────────────────────────────── -->
+<div class="hero">
+  <div class="hero-nav">
+    <button class="hero-btn" onclick="openReport()">📋 Report</button>
+    <button class="hero-btn" onclick="editBaby()">✏️ Edit</button>
+  </div>
+  <div class="hero-name" id="hero-name">—</div>
+  <div class="hero-sub"  id="hero-sub">—</div>
+</div>
+
+<main>
+
+  <!-- Feeding -->
+  <div class="card" id="card-feeding">
+    <div class="card-header" onclick="toggleCard('card-feeding')">
+      <span class="card-icon">🍼</span>
+      <span class="card-title">Feeding</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logFeeding(event)">
+        <div class="field-group">
+          <div class="field-wrap">
+            <span class="field-label">Type</span>
+            <select name="type" required>
+              <option value="">Select type</option>
+              <option value="Breast – Left">Breast – Left</option>
+              <option value="Breast – Right">Breast – Right</option>
+              <option value="Formula">Formula</option>
+              <option value="Solids">Solids</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-wrap">
+              <span class="field-label">Start time</span>
+              <input type="datetime-local" name="start_at" id="feeding-start" />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">Duration (min)</span>
+              <input type="number" name="duration_min" id="feeding-duration" placeholder="e.g. 15" min="0" />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">End time</span>
+              <input type="datetime-local" id="feeding-end" readonly tabindex="-1" style="background:#f3f4f6;color:#9ca3af;" />
+            </div>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Amount (ml)</span>
+            <input type="number" name="amount_ml" placeholder="e.g. 120" min="0" step="5" />
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Notes</span>
+            <textarea name="notes" placeholder="Any observations..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Feeding</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Diaper -->
+  <div class="card" id="card-diaper">
+    <div class="card-header" onclick="toggleCard('card-diaper')">
+      <span class="card-icon">🧷</span>
+      <span class="card-title">Diaper</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logEntry(event, 'diaper')">
+        <div class="field-group">
+          <div class="field-wrap">
+            <span class="field-label">Type</span>
+            <select name="type" required>
+              <option value="">Select type</option>
+              <option value="Wet">Wet</option>
+              <option value="Soiled">Soiled</option>
+              <option value="Both">Both</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-wrap">
+              <span class="field-label">Color</span>
+              <input type="text" name="color" placeholder="e.g. yellow" />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">Consistency</span>
+              <input type="text" name="consistency" placeholder="e.g. soft" />
+            </div>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Notes</span>
+            <textarea name="notes" placeholder="Any observations..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Diaper</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sleep -->
+  <div class="card" id="card-sleep">
+    <div class="card-header" onclick="toggleCard('card-sleep')">
+      <span class="card-icon">😴</span>
+      <span class="card-title">Sleep</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logSleep(event)">
+        <div class="field-group">
+          <div class="field-wrap">
+            <span class="field-label">Type</span>
+            <select name="type" required>
+              <option value="">Select type</option>
+              <option value="Nap">Nap</option>
+              <option value="Night sleep">Night sleep</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-wrap">
+              <span class="field-label">Start</span>
+              <input type="datetime-local" name="start_at" id="sleep-start" required />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">Duration (min)</span>
+              <input type="number" name="duration_min" id="sleep-duration" placeholder="e.g. 90" min="0" />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">End</span>
+              <input type="datetime-local" name="end_at" id="sleep-end" />
+            </div>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Notes</span>
+            <textarea name="notes" placeholder="Any observations..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Sleep</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Health -->
+  <div class="card" id="card-health">
+    <div class="card-header" onclick="toggleCard('card-health')">
+      <span class="card-icon">🌡️</span>
+      <span class="card-title">Health Event</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logEntry(event, 'health')">
+        <div class="field-group">
+          <div class="field-wrap">
+            <span class="field-label">Type</span>
+            <select name="type" required>
+              <option value="">Select type</option>
+              <option value="Fever">Fever</option>
+              <option value="Vomit">Vomit</option>
+              <option value="Rash">Rash</option>
+              <option value="Congestion">Congestion</option>
+              <option value="Cough">Cough</option>
+              <option value="Sickness">Sickness</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Temperature (°C)</span>
+            <input type="number" name="temperature_c" id="temp-input" placeholder="e.g. 38.2" step="0.1" min="35" max="42" />
+          </div>
+          <div class="fever-warning" id="fever-warn">
+            ⚠️ <strong>Fever detected.</strong> Consult your pediatrician.
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Notes</span>
+            <textarea name="notes" placeholder="Any observations..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Health Event</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Medication -->
+  <div class="card" id="card-medication">
+    <div class="card-header" onclick="toggleCard('card-medication')">
+      <span class="card-icon">💊</span>
+      <span class="card-title">Medication</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logEntry(event, 'medication')">
+        <div class="field-group">
+          <div class="field-row">
+            <div class="field-wrap">
+              <span class="field-label">Medicine name</span>
+              <input type="text" name="name" placeholder="e.g. Tylenol" required />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">Dose</span>
+              <input type="text" name="dose" placeholder="e.g. 2.5ml" required />
+            </div>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Notes</span>
+            <textarea name="notes" placeholder="Any observations..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Medication</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Growth -->
+  <div class="card" id="card-growth">
+    <div class="card-header" onclick="toggleCard('card-growth')">
+      <span class="card-icon">📏</span>
+      <span class="card-title">Growth</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logEntry(event, 'growth')">
+        <div class="field-group">
+          <div class="field-row">
+            <div class="field-wrap">
+              <span class="field-label">Weight (kg)</span>
+              <input type="number" name="weight_kg" placeholder="e.g. 4.2" step="0.01" />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">Height (cm)</span>
+              <input type="number" name="height_cm" placeholder="e.g. 55" step="0.1" />
+            </div>
+            <div class="field-wrap">
+              <span class="field-label">Head circ. (cm)</span>
+              <input type="number" name="head_cm" placeholder="e.g. 36" step="0.1" />
+            </div>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Notes</span>
+            <textarea name="notes" placeholder="Any observations..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Growth</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Milestone -->
+  <div class="card" id="card-milestone">
+    <div class="card-header" onclick="toggleCard('card-milestone')">
+      <span class="card-icon">⭐</span>
+      <span class="card-title">Milestone</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <form class="log-form" onsubmit="logEntry(event, 'milestone')">
+        <div class="field-group">
+          <div class="field-wrap">
+            <span class="field-label">Category</span>
+            <select name="category" required>
+              <option value="">Select category</option>
+              <option value="Motor">Motor</option>
+              <option value="Social">Social</option>
+              <option value="Language">Language</option>
+              <option value="Cognitive">Cognitive</option>
+            </select>
+          </div>
+          <div class="field-wrap">
+            <span class="field-label">Description</span>
+            <input type="text" name="description" placeholder="e.g. First smile" required />
+          </div>
+        </div>
+        <button type="submit" class="btn-log">Log Milestone</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="card open" id="card-activity">
+    <div class="card-header" onclick="toggleCard('card-activity')">
+      <span class="card-icon">📋</span>
+      <span class="card-title">Recent Activity</span>
+      <span class="card-chevron">▼</span>
+    </div>
+    <div class="card-body">
+      <ul class="event-list" id="activity-feed">
+        <li class="empty-note">No activity logged yet.</li>
+      </ul>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── Report modal ───────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="report-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📋 Pediatrician Report</h2>
+      <button class="modal-close" onclick="closeReport()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="report-actions">
+        <button class="btn-action btn-download" onclick="downloadCSV()">⬇ Download CSV</button>
+        <button class="btn-action btn-copy"     onclick="copyReport()" id="copy-btn">📋 Copy Report</button>
+      </div>
+      <div id="report-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Storage helpers ──────────────────────────────────────────────────────────
+const STORE_KEY = "baby_journal_v1";
+
+function load() {
+  return JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+}
+function save(data) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+}
+function getData(key) {
+  return load()[key] || [];
+}
+function pushData(key, entry) {
+  const data = load();
+  if (!data[key]) data[key] = [];
+  data[key].unshift(entry); // newest first
+  save(data);
+}
+
+// ── Datetime utils ───────────────────────────────────────────────────────────
+function nowLocal() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function addMinutes(dtLocal, mins) {
+  return new Date(new Date(dtLocal).getTime() + mins * 60000)
+    .toISOString().slice(0,16);
+}
+function relativeTime(ts) {
+  const diff = Math.floor((Date.now() - new Date(ts)) / 1000);
+  if (diff < 60)    return "Just now";
+  if (diff < 3600)  return Math.floor(diff / 60) + " min ago";
+  if (diff < 86400) return Math.floor(diff / 3600) + " hr ago";
+  return Math.floor(diff / 86400) + " days ago";
+}
+function fmtTime(ts) {
+  if (!ts) return "";
+  return ts.replace("T"," ").slice(0,16);
+}
+
+// ── Baby setup ───────────────────────────────────────────────────────────────
+function saveBaby() {
+  const name = document.getElementById("setup-name").value.trim();
+  const bd   = document.getElementById("setup-birthdate").value;
+  if (!name || !bd) return;
+  const data = load();
+  data.baby = { name, birthdate: bd };
+  save(data);
+  document.getElementById("setup-screen").classList.remove("open");
+  renderHero();
+}
+function editBaby() {
+  document.getElementById("setup-screen").classList.add("open");
+  const b = load().baby || {};
+  document.getElementById("setup-name").value      = b.name || "";
+  document.getElementById("setup-birthdate").value = b.birthdate || "";
+}
+function renderHero() {
+  const b = load().baby;
+  if (!b) return;
+  document.getElementById("hero-name").textContent = b.name;
+  document.getElementById("hero-sub").textContent  = "Born " + b.birthdate;
+}
+
+// ── Card accordion ───────────────────────────────────────────────────────────
+function toggleCard(id) {
+  document.getElementById(id).classList.toggle("open");
+}
+
+// ── Log button activation ────────────────────────────────────────────────────
+document.querySelectorAll(".log-form").forEach(form => {
+  const btn    = form.querySelector(".btn-log");
+  const fields = form.querySelectorAll("input, select, textarea");
+  function check() {
+    btn.classList.toggle("active", Array.from(fields).some(f => f.value.trim() !== ""));
+  }
+  fields.forEach(f => { f.addEventListener("input", check); f.addEventListener("change", check); });
+});
+
+// ── Datetime defaults ────────────────────────────────────────────────────────
+document.querySelectorAll("input[type=datetime-local]:not([readonly])").forEach(el => {
+  el.value = nowLocal();
+});
+
+// ── Feeding: start + duration → end ─────────────────────────────────────────
+function updateFeedingEnd() {
+  const s   = document.getElementById("feeding-start").value;
+  const dur = parseInt(document.getElementById("feeding-duration").value);
+  document.getElementById("feeding-end").value = (s && dur > 0) ? addMinutes(s, dur) : "";
+}
+document.getElementById("feeding-start").addEventListener("change", updateFeedingEnd);
+document.getElementById("feeding-duration").addEventListener("input", updateFeedingEnd);
+
+// ── Sleep: start + duration → end ────────────────────────────────────────────
+function updateSleepEnd() {
+  const s   = document.getElementById("sleep-start").value;
+  const dur = parseInt(document.getElementById("sleep-duration").value);
+  if (s && dur > 0) document.getElementById("sleep-end").value = addMinutes(s, dur);
+}
+document.getElementById("sleep-start").addEventListener("change", updateSleepEnd);
+document.getElementById("sleep-duration").addEventListener("input", updateSleepEnd);
+
+// ── Fever warning ────────────────────────────────────────────────────────────
+document.getElementById("temp-input").addEventListener("input", function() {
+  document.getElementById("fever-warn").style.display =
+    parseFloat(this.value) >= 38.0 ? "block" : "none";
+});
+
+// ── Log handlers ────────────────────────────────────────────────────────────
+function formData(form) {
+  const out = {};
+  new FormData(form).forEach((v, k) => { out[k] = v.trim(); });
+  out.logged_at = nowLocal();
+  return out;
+}
+
+function logFeeding(e) {
+  e.preventDefault();
+  const d = formData(e.target);
+  d.start_at = document.getElementById("feeding-start").value || nowLocal();
+  d.end_at   = document.getElementById("feeding-end").value || "";
+  d.logged_at = d.start_at;
+  pushData("feeding", d);
+  e.target.reset();
+  document.getElementById("feeding-end").value = "";
+  document.querySelectorAll("#card-feeding input[type=datetime-local]:not([readonly])").forEach(el => el.value = nowLocal());
+  renderFeed();
+}
+
+function logSleep(e) {
+  e.preventDefault();
+  const d = formData(e.target);
+  d.logged_at = d.start_at || nowLocal();
+  pushData("sleep", d);
+  e.target.reset();
+  document.querySelectorAll("#card-sleep input[type=datetime-local]").forEach(el => el.value = nowLocal());
+  renderFeed();
+}
+
+function logEntry(e, key) {
+  e.preventDefault();
+  pushData(key, formData(e.target));
+  e.target.reset();
+  renderFeed();
+}
+
+// ── Activity feed ────────────────────────────────────────────────────────────
+const ICONS = { feeding:"🍼", diaper:"🧷", sleep:"😴", health:"🌡️", medication:"💊", growth:"📏", milestone:"⭐" };
+
+function renderFeed() {
+  const store = load();
+  const all = [];
+  ["feeding","diaper","sleep","health","medication","growth","milestone"].forEach(k => {
+    (store[k] || []).forEach(e => all.push({ ...e, _cat: k }));
+  });
+  all.sort((a, b) => (b.logged_at || b.start_at || "").localeCompare(a.logged_at || a.start_at || ""));
+  const top20 = all.slice(0, 20);
+  const ul = document.getElementById("activity-feed");
+  if (!top20.length) { ul.innerHTML = '<li class="empty-note">No activity logged yet.</li>'; return; }
+  ul.innerHTML = top20.map(e => {
+    const ts = e.logged_at || e.start_at || "";
+    const sub = [e.type || e.category, e.subtype, e.notes].filter(Boolean).join(" · ");
+    return `<li class="event-item">
+      <span class="event-icon">${ICONS[e._cat] || "📌"}</span>
+      <div class="event-body">
+        <div class="event-rel">${relativeTime(ts)}</div>
+        <div class="event-sub">${e._cat.charAt(0).toUpperCase()+e._cat.slice(1)} — ${sub || "—"}</div>
+      </div>
+      <div class="event-time">🕐 ${ts.slice(11,16)}</div>
+    </li>`;
+  }).join("");
+}
+
+// ── Report ───────────────────────────────────────────────────────────────────
+function openReport() {
+  buildReport();
+  document.getElementById("report-modal").classList.add("open");
+}
+function closeReport() {
+  document.getElementById("report-modal").classList.remove("open");
+}
+document.getElementById("report-modal").addEventListener("click", function(e) {
+  if (e.target === this) closeReport();
+});
+
+function buildReport() {
+  const s = load();
+  const b = s.baby || {};
+  let html = "";
+
+  function section(title, rows, cols, renderRow) {
+    html += `<div class="report-section"><h3>${title}</h3>`;
+    if (!rows || !rows.length) { html += `<p class="no-data">No records.</p></div>`; return; }
+    html += `<table class="report-table"><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+    rows.forEach(r => { html += `<tr>${renderRow(r)}</tr>`; });
+    html += `</tbody></table></div>`;
+  }
+
+  const td = v => `<td>${v || ""}</td>`;
+
+  section("Growth", s.growth, ["Date","Weight (kg)","Height (cm)","Head Circ. (cm)","Notes"],
+    r => [r.logged_at?.slice(0,10), r.weight_kg, r.height_cm, r.head_cm, r.notes].map(td).join(""));
+
+  section("Health Events", s.health, ["Date/Time","Type","Temp °C","Fever?","Notes"],
+    r => `${td(fmtTime(r.logged_at))}${td(r.type)}${td(r.temperature_c)}
+          <td>${r.temperature_c >= 38 ? '<span class="fever-flag">⚠️ Yes</span>' : ""}</td>
+          ${td(r.notes)}`);
+
+  section("Medications", s.medication, ["Date/Time","Medicine","Dose","Notes"],
+    r => [fmtTime(r.logged_at), r.name, r.dose, r.notes].map(td).join(""));
+
+  section("Milestones", s.milestone, ["Date","Category","Milestone","Notes"],
+    r => [r.logged_at?.slice(0,10), r.category, r.description, r.notes].map(td).join(""));
+
+  section("Feedings", s.feeding, ["Date/Time","Type","Amount (ml)","Duration (min)","Notes"],
+    r => [fmtTime(r.logged_at), r.type, r.amount_ml, r.duration_min, r.notes].map(td).join(""));
+
+  section("Diapers", s.diaper, ["Date/Time","Type","Color","Consistency","Notes"],
+    r => [fmtTime(r.logged_at), r.type, r.color, r.consistency, r.notes].map(td).join(""));
+
+  section("Sleep", s.sleep, ["Date/Time","Type","End Time","Duration (min)","Notes"],
+    r => [fmtTime(r.start_at), r.type, fmtTime(r.end_at), r.duration_min, r.notes].map(td).join(""));
+
+  document.getElementById("report-content").innerHTML = html;
+}
+
+// ── Download CSV ─────────────────────────────────────────────────────────────
+function toCSV(rows, cols, getRow) {
+  const esc = v => `"${String(v||"").replace(/"/g,'""')}"`;
+  return [cols.map(esc).join(","),
+    ...rows.map(r => getRow(r).map(esc).join(","))
+  ].join("\n");
+}
+
+function downloadCSV() {
+  const s = load();
+  const b = s.baby || {};
+  const sections = [
+    { name: "Growth",      rows: s.growth||[],     cols: ["Date","Weight(kg)","Height(cm)","Head(cm)","Notes"],
+      fn: r => [r.logged_at?.slice(0,10), r.weight_kg, r.height_cm, r.head_cm, r.notes] },
+    { name: "Health",      rows: s.health||[],     cols: ["DateTime","Type","Temp°C","Fever","Notes"],
+      fn: r => [fmtTime(r.logged_at), r.type, r.temperature_c, r.temperature_c>=38?"Yes":"", r.notes] },
+    { name: "Medication",  rows: s.medication||[], cols: ["DateTime","Medicine","Dose","Notes"],
+      fn: r => [fmtTime(r.logged_at), r.name, r.dose, r.notes] },
+    { name: "Milestones",  rows: s.milestone||[],  cols: ["Date","Category","Milestone","Notes"],
+      fn: r => [r.logged_at?.slice(0,10), r.category, r.description, r.notes] },
+    { name: "Feeding",     rows: s.feeding||[],    cols: ["DateTime","Type","Amount(ml)","Duration(min)","Notes"],
+      fn: r => [fmtTime(r.logged_at), r.type, r.amount_ml, r.duration_min, r.notes] },
+    { name: "Diaper",      rows: s.diaper||[],     cols: ["DateTime","Type","Color","Consistency","Notes"],
+      fn: r => [fmtTime(r.logged_at), r.type, r.color, r.consistency, r.notes] },
+    { name: "Sleep",       rows: s.sleep||[],      cols: ["StartTime","Type","EndTime","Duration(min)","Notes"],
+      fn: r => [fmtTime(r.start_at), r.type, fmtTime(r.end_at), r.duration_min, r.notes] },
+  ];
+
+  let full = `Baby Journal — ${b.name || ""} (Born ${b.birthdate || ""})\n\n`;
+  sections.forEach(sec => {
+    full += `=== ${sec.name} ===\n`;
+    full += toCSV(sec.rows, sec.cols, sec.fn);
+    full += "\n\n";
+  });
+
+  const blob = new Blob([full], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `baby-journal-${b.name || "report"}-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// ── Copy report ──────────────────────────────────────────────────────────────
+function copyReport() {
+  const s = load();
+  const b = s.baby || {};
+  let text = `BABY JOURNAL — ${(b.name||"").toUpperCase()}\nBorn: ${b.birthdate||""}\nExported: ${new Date().toLocaleString()}\n\n`;
+
+  function section(title, rows, fmt) {
+    text += `── ${title} ──\n`;
+    if (!rows?.length) { text += "  (no records)\n\n"; return; }
+    rows.forEach(r => { text += "  • " + fmt(r) + "\n"; });
+    text += "\n";
+  }
+
+  section("Growth", s.growth,
+    r => `${r.logged_at?.slice(0,10)} | ${r.weight_kg||"—"}kg  ${r.height_cm||"—"}cm  head ${r.head_cm||"—"}cm  ${r.notes||""}`);
+  section("Health Events", s.health,
+    r => `${fmtTime(r.logged_at)} | ${r.type}${r.temperature_c ? " "+r.temperature_c+"°C"+(r.temperature_c>=38?" ⚠️FEVER":""):""}  ${r.notes||""}`);
+  section("Medications", s.medication,
+    r => `${fmtTime(r.logged_at)} | ${r.name} ${r.dose}  ${r.notes||""}`);
+  section("Milestones", s.milestone,
+    r => `${r.logged_at?.slice(0,10)} | [${r.category}] ${r.description}  ${r.notes||""}`);
+  section("Feedings", s.feeding,
+    r => `${fmtTime(r.logged_at)} | ${r.type}${r.amount_ml?" "+r.amount_ml+"ml":""}${r.duration_min?" "+r.duration_min+"min":""}  ${r.notes||""}`);
+  section("Diapers", s.diaper,
+    r => `${fmtTime(r.logged_at)} | ${r.type}${r.color?" "+r.color:""}${r.consistency?" "+r.consistency:""}  ${r.notes||""}`);
+  section("Sleep", s.sleep,
+    r => `${fmtTime(r.start_at)} | ${r.type}${r.duration_min?" "+r.duration_min+"min":""}  ${r.notes||""}`);
+
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById("copy-btn");
+    btn.textContent = "✓ Copied!";
+    btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = "📋 Copy Report"; btn.classList.remove("copied"); }, 2000);
+  });
+}
+
+// ── Service worker ───────────────────────────────────────────────────────────
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js");
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+(function init() {
+  const data = load();
+  if (!data.baby) {
+    document.getElementById("setup-screen").classList.add("open");
+  } else {
+    renderHero();
+    renderFeed();
+  }
+})();
+</script>
+</body>
+</html>
